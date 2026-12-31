@@ -1,0 +1,81 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>لوحة تحكم تاج العز</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;font-family:Cairo,Tahoma,sans-serif;background:#eef4f7;color:#0f2a3d}
+button,input,textarea,select{font:inherit;padding:8px 12px;border:1px solid #c3d6e2;border-radius:8px;background:#fff;color:inherit}button{cursor:pointer}.go,.on{background:#0a6ea3;color:#fff;border-color:#0a6ea3}.del{color:#b3261e}
+input:not([type=file],[type=color]),textarea,select{width:100%}textarea{min-height:90px}
+header{position:sticky;top:0;z-index:2;background:#08507a;color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.wrap{display:flex;gap:16px;padding:16px;max-width:1100px;margin:auto}nav{display:flex;flex-direction:column;gap:4px;min-width:180px}nav button{text-align:start}main{flex:1;min-width:0}
+details,.card{background:#fff;border:1px solid #d3e2ec;border-radius:10px;padding:10px 12px;margin-bottom:10px}summary{cursor:pointer;font-weight:700}label{display:block;margin:8px 0}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.grid b{font-size:28px;display:block}img{max-width:100%;height:90px;object-fit:cover;display:block;border-radius:6px}
+.login{max-width:340px;margin:12vh auto}#toast{position:fixed;bottom:16px;inset-inline:16px;margin:auto;max-width:420px;background:#0f2a3d;color:#fff;padding:12px;border-radius:8px;white-space:pre-line;z-index:3}
+@media(max-width:700px){.wrap{flex-direction:column}nav{flex-direction:row;overflow-x:auto;min-width:0}nav button{white-space:nowrap}}
+</style></head><body>
+<form class="login card" id="login"><h1>لوحة تحكم تاج العز</h1><label>اسم المستخدم<input id="u" required></label><label>كلمة السر<input id="p" type="password" required></label><button class="go">دخول</button></form>
+<div id="app" hidden><header><b>تاج العز <small id="state"></small></b><span><a href="/" target="_blank" style="color:#fff">عرض الموقع</a> <button class="go" id="save" disabled>حفظ (Ctrl+S)</button> <button id="out">خروج</button></span></header>
+<div class="wrap"><nav id="nav"></nav><main><input id="q" type="search" placeholder="ابحث في هذا القسم…"><h2 id="title"></h2><div id="box">جارٍ التحميل…</div></main></div></div>
+<div id="toast" hidden></div><iframe id="site" hidden></iframe>
+<script>
+var AUTH={},D,ORIG,cur='home',dirty=false;
+var $=id=>document.getElementById(id);
+var T={home:'الرئيسية',bl:'المقالات',sv:'الخدمات',sd:'صفحات الخدمات',sa:'أسئلة الخدمات',pk:'الباقات',px:'تفاصيل الباقات',wk:'الأعمال',fq:'الأسئلة الشائعة',cn:'الأرقام',ar:'المناطق',tx:'نصوص الصفحة',im:'الصور',look:'المظهر والأقسام',set:'التواصل و SEO',bk:'النسخ الاحتياطي'};
+var SL=['leak','roof','tank','pool','poolfix','epoxy','repair','bills'];
+var BL=['العنوان','الملخص','التاريخ','الصورة','الخدمة','الفقرات'];
+var LB={t:'العنوان',s:'الوصف المختصر',l:'المميزات',d:'الوصف',im:'الصور',q:'السؤال',a:'الإجابة',title:'عنوان الموقع في جوجل',desc:'وصف الموقع في جوجل'};
+var COL={'--navy':['اللون الأساسي','#0a6ea3'],'--gold':['لون التمييز','#27aae1'],'--ink':['لون النص','#0f2a3d'],'--bg':['لون الخلفية','#ffffff']};
+var SEC={services:'الخدمات',packages:'الباقات',works:'الأعمال',insul:'العزل',how:'طريقة العمل',faq:'الأسئلة',blog:'المدونة',contact:'التواصل'};
+function el(t,p,x,c){var e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;p.append(e);return e}
+function toast(m){var t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(t.h);t.h=setTimeout(()=>t.hidden=true,5000)}
+function mark(){dirty=true;$('state').textContent='• تعديلات غير محفوظة'}
+async function post(o){try{var x=await fetch('/api/cms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({},AUTH,o))});var r=await x.json()}catch(e){r={e:'فشل الاتصال'}}if(r.e)toast(r.e);return r}
+function btn(p,t,f,c){var b=el('button',p,t,c);b.type='button';b.onclick=f;return b}
+function upload(p,done){var i=el('input',p);i.type='file';i.accept='image/jpeg,image/png,image/webp';i.onchange=()=>{var f=i.files[0];if(f.size>3e6)return toast('حجم الصورة لازم يكون أقل من 3 ميجا');toast('جارٍ رفع الصورة…');var rd=new FileReader();rd.onload=async()=>{var r=await post({do:'upload',type:f.type,file:rd.result.split(',')[1]});if(r.path){done(r.path);mark();draw();toast('تم رفع الصورة، اضغط حفظ')}};rd.readAsDataURL(f)}}
+function blank(v){if(Array.isArray(v))return v.length?[blank(v[0])]:[];if(v&&typeof v==='object'){var o={};for(var k in v)o[k]=blank(v[k]);return o}if(typeof v==='number')return 0;if(v in D.im||SL.includes(v))return v;return ''}
+function title(v,i){var t=Array.isArray(v)?v[0]:v&&typeof v==='object'?v.t||v.q||v.d:v;return typeof t==='string'&&t?t.slice(0,60):'عنصر '+(i+1)}
+function node(p,o,k,name,path){
+  var v=o[k];
+  if(v&&typeof v==='object'){
+    var d=el('details',p);el('summary',d,name);d.ontoggle=()=>{if(d.open&&!d.f){d.f=1;Array.isArray(v)?items(d,v,path):Object.keys(v).forEach(x=>node(d,v,x,LB[x]||x,path+'.'+x))}};return d;
+  }
+  var w=el('label',p,name),i,isImg=typeof v==='string'&&v in D.im&&path.match(/^(bl|wk|px|sd)\./);
+  if(isImg||SL.includes(v)&&path.startsWith('bl.')){i=el('select',w);(isImg?Object.keys(D.im):SL).forEach((x,n)=>i.add(new Option(isImg?x.split('/').pop():D.sv[n][0],x)))}
+  else i=el(String(v).length>60?'textarea':'input',w);
+  i.value=v;i.oninput=()=>{o[k]=typeof v==='number'?+i.value:i.value;mark()};
+  if(isImg){var m=el('img',w);m.src=D.im[v];i.onchange=()=>{m.src=D.im[i.value];o[k]=i.value;mark()};upload(p,x=>{D.im[x]=x;o[k]=x})}
+}
+function items(p,a,path){
+  var locked=path==='sv'||path==='pk'||path==='px'||path==='tx';
+  var sample=a.length?JSON.parse(JSON.stringify(a[0])):(ORIG[path]||[''])[0];
+  var box=el('div',p);
+  function paint(open){box.innerHTML='';a.forEach((v,i)=>{
+    var name=path==='bl'||!path.includes('.')?title(v,i):'عنصر '+(i+1),d,isBl=path==='bl';
+    if(v&&typeof v==='object'){d=el('details',box);el('summary',d,name);d.ontoggle=()=>{if(d.open&&!d.f){d.f=1;Object.keys(v).forEach(x=>node(d,v,x,isBl?BL[x]:LB[x]||(Array.isArray(v)?(v.length===2?['العنوان','النص']:['الأول','الثاني','الثالث'])[x]||'حقل '+(+x+1):x),path+'.'+i+'.'+x));tools(d,i)}};d.open=open===i}
+    else{d=el('div',box,null,'card');node(d,a,i,path==='tx'?'نص '+(i+1):name,path+'.'+i);tools(d,i)}
+  })}
+  function move(i,j){if(j<0||j>=a.length)return;a.splice(j,0,a.splice(i,1)[0]);mark();paint(j)}
+  function tools(d,i){if(locked)return;var r=el('div',d,null,'row');btn(r,'▲ لأعلى',()=>move(i,i-1));btn(r,'▼ لأسفل',()=>move(i,i+1));btn(r,'نسخ',()=>{a.splice(i+1,0,JSON.parse(JSON.stringify(a[i])));mark();paint(i+1)});btn(r,'حذف',()=>{if(confirm('حذف هذا العنصر؟')){a.splice(i,1);mark();paint()}},'del')}
+  paint();
+  if(!locked)btn(p,'+ إضافة جديد',()=>{var n=blank(sample);if(path==='bl'){n[0]='مقال جديد';n[2]=new Date().toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'})}a.push(n);mark();paint(a.length-1)},'go');
+}
+function draw(){
+  var B=$('box');B.innerHTML='';$('title').textContent=T[cur];$('q').value='';
+  document.querySelectorAll('#nav button').forEach(b=>b.className=b.dataset.k===cur?'on':'');
+  if(cur==='home'){var g=el('div',B,null,'grid');['bl','sv','pk','wk','fq','ar','im'].forEach(k=>{var c=btn(g,'',()=>go(k));el('b',c,Object.keys(D[k]).length);c.append(T[k])});return}
+  if(cur==='im'){var g=el('div',B,null,'grid');Object.keys(D.im).forEach(k=>{var c=el('div',g,null,'card');el('img',c).src=D.im[k];el('small',c,k.split('/').pop());upload(c,x=>D.im[k]=x)});var n=el('div',B,null,'card');el('b',n,'رفع صورة جديدة');upload(n,x=>D.im[x]=x);return}
+  if(cur==='set'){['phone','city','email'].forEach(k=>node(B,D,k,{phone:'الهاتف مع كود الدولة بدون +',city:'المدينة',email:'البريد'}[k],k));['title','desc'].forEach(k=>node(B,D.seo,k,LB[k],'seo.'+k));return}
+  if(cur==='look'){var c=el('div',B,null,'card');Object.keys(COL).forEach(k=>{var i=el('input',el('label',c,COL[k][0]+' '));i.type='color';i.value=D.color[k]||COL[k][1];i.oninput=()=>{D.color[k]=i.value;mark()}});btn(c,'الألوان الأصلية',()=>{D.color={};mark();draw()});
+    var s=el('div',B,null,'card');el('b',s,'إظهار الأقسام');Object.keys(SEC).forEach(k=>{var l=el('label',s),i=el('input',l);i.type='checkbox';i.checked=!D.hide.includes(k);l.append(' '+SEC[k]);i.onchange=()=>{D.hide=D.hide.filter(x=>x!==k);if(!i.checked)D.hide.push(k);mark()}});return}
+  if(cur==='bk'){btn(B,'تنزيل نسخة احتياطية',()=>{var a=el('a',document.body);a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:'application/json'}));a.download='taj-backup.json';a.click();a.remove()},'go');var f=el('input',el('label',B,'استرجاع من ملف'));f.type='file';f.accept='.json';f.onchange=async()=>{try{var j=JSON.parse(await f.files[0].text());if(!j.bl||!j.im)throw 0;D=j;mark();toast('تم الاسترجاع، اضغط حفظ')}catch(e){toast('الملف غير صالح')}};return}
+  if(Array.isArray(D[cur]))items(B,D[cur],cur);else Object.keys(D[cur]).forEach(k=>node(B,D[cur],k,D.sv[SL.indexOf(k)]?.[0]||k,cur+'.'+k));
+}
+function go(k){cur=k;draw()}
+$('q').oninput=e=>{var q=e.target.value.trim();[...$('box').querySelectorAll('details,.card,label')].filter(x=>x.parentElement===$('box')||x.parentElement.parentElement===$('box')).forEach(x=>x.hidden=!!q&&!(x.textContent+[...x.querySelectorAll('input,textarea')].map(i=>i.value).join(' ')).includes(q))};
+for(var k in T){var b=btn($('nav'),T[k],e=>go(e.target.dataset.k));b.dataset.k=k}
+var F=$('site'),S=$('save');
+F.onload=()=>{var s=F.contentWindow.SITE;if(D||!s)return;D=JSON.parse(JSON.stringify(s));ORIG=JSON.parse(JSON.stringify(s));S.disabled=false;draw()};
+$('login').onsubmit=async e=>{e.preventDefault();AUTH={u:$('u').value,p:$('p').value};if((await post({do:'login'})).ok){$('login').hidden=true;$('app').hidden=false;F.src='/index.html'}};
+async function save(){if(S.disabled)return;S.disabled=true;if((await post({do:'save',data:JSON.stringify(D)})).ok){dirty=false;$('state').textContent='';toast('تم الحفظ ✓')}S.disabled=false}
+S.onclick=save;$('out').onclick=()=>location.reload();
+onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();save()}};
+onbeforeunload=e=>{if(dirty)e.preventDefault()};
+</script>
+</body></html>
