@@ -1,1 +1,1 @@
-{ "rewrites": [ { "source": "/data.js", "destination": "/api/cms" }, { "source": "/admin", "destination": "/admin.html" } ] }
+{ "rewrites": [ { "source": "/sitemap.xml", "destination": "/api/page?t=map" }, { "source": "/blog/:i", "destination": "/api/page?t=bl&i=:i" }, { "source": "/service/:i", "destination": "/api/page?t=sv&i=:i" }, { "source": "/data.js", "destination": "/api/cms" }, { "source": "/admin", "destination": "/admin.html" } ] }

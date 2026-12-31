@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /admin
+Disallow: /admin.html
+Allow: /
+Sitemap: https://tag-tag-17ef.vercel.app/sitemap.xml

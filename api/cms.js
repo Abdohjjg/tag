@@ -4,7 +4,7 @@ const USER = process.env.ADMIN_USER || 'abdo';
 const PASS = process.env.ADMIN_PASS || 'abdo';
 const TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
-async function latest() {
+export async function latest() {
   let all = [], cursor;
   do { const r = await list({ prefix: 'cms/', cursor }); all.push(...r.blobs); cursor = r.cursor; } while (cursor);
   return all.sort((a, b) => a.pathname.localeCompare(b.pathname)).pop();
@@ -18,8 +18,8 @@ async function save(name, body, opts) {
     catch { throw first; }
   }
 }
-const isPrivate = url => url.includes('.private.');
-async function read(pathname) {
+export const isPrivate = url => url.includes('.private.');
+export async function read(pathname) {
   const r = await get(pathname, { access: 'private' });
   return r && Buffer.from(await new Response(r.stream).arrayBuffer());
 }
